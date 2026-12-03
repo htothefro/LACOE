@@ -1,0 +1,81 @@
+Guiding principle
+Reuse the separation of concerns from SnowTime: land raw ? transform in SQL ? serve to BI. Each layer has one job and nothing leaks across layers. In a Databricks stack that maps to:
+SnowTimeLACOE equivalent.NET Raw Data Loader ? RAW_DATAIngestion layer ? Bronze (Delta, in Unity Catalog)dbt flat/intermediate/mappingdbt on Databricks ? Silver (cleaned, conformed)ARDM star schemaGold: the district-wide dimensional modelSnowflake views / Power BIPower BI over Databricks SQL WarehousePhase 0: Discovery (weeks 1–4, before writing code)
+Most of this role's risk is in people and data, not tooling.
+1. Source inventory. For each system (ERP, SIS, PD/LMS, HR, assessments, attendance), record:
+o owner, vendor, and access method (API, SFTP, DB replica, flat-file export)
+o volume, refresh cadence, and whether it has change tracking
+o whether it holds student PII (FERPA)
+2. Governance first. Settle the following before any student data moves:
+o FERPA and California privacy rules (SOPIPA, AB 1584)
+o data-sharing agreements with vendors
+o PII classification, and who may see what at school, district, and central-office level (row- and column-level security)
+3. Key identifiers. Settle the cross-system identity problem first. The main keys are:
+o the student ID (district SIS ID vs. state SSID/CALPADS ID)
+o the staff/employee ID that links HR, ERP, and PD
+o school, site, and district codes
+o the calendar (school year and term)
+This is the equivalent of your transactionid. Wrong keys make every join downstream wrong.
+4. Business questions. Get 5–10 concrete questions from stakeholders. For example, "Does PD spend correlate with outcomes by site?" or "Cost per student by school." They drive the model and prove value early.
+5. Environment and ops. Decide where this runs (Azure is likely if they use Databricks plus Power BI), how CI/CD works, and the dev/test/prod split.
+Deliverable: a source catalog, a draft conceptual model, a governance and security matrix, and a prioritized backlog.
+Phase 1: Platform foundation (weeks 3–6)
+* Databricks on Unity Catalog, with one catalog per environment (dev, test, prod) and schemas by layer (bronze_<source>, silver, gold).
+* Storage: ADLS Gen2 with managed Delta tables. Use a landing zone for raw files.
+* Access: service principals for pipelines, SSO groups for people, and column masks on PII from day one.
+* IaC: Terraform or Bicep for workspace, catalogs, and permissions.
+* Git and CI/CD: one repo, PR-based changes, and Databricks Asset Bundles to deploy jobs.
+* Compute: serverless SQL warehouse for BI and dbt, and job clusters for ingestion.
+Phase 2: Raw ingestion (weeks 5–12)
+Don't build one custom loader for everything. Build a thin framework with source-type adapters and lean on Databricks-native tools where they fit.
+Source typeApproachFiles (SFTP, vendor exports, CSV/XML)Land in ADLS, then Auto Loader (cloudFiles) into Bronze. It handles incremental discovery, schema evolution, and a rescued-data column.Relational DBs (ERP, SIS)Lakeflow Connect or the SQL Server CDC connector if supported. Otherwise ADF or a JDBC incremental pull with a watermark.SaaS APIs (PD/LMS, assessment vendors)Small Python extractors run as Databricks jobs or Azure Functions. Keep pagination, retry, and rate-limit handling in a shared library.Hard cases (encrypted or odd formats)A custom adapter, as with the RDL. Do this only when needed.Conventions copied from SnowTime:
+* Bronze is append-only and untyped. Keep raw payload plus metadata: _source, _file_name, _ingested_at, _batch_id. Never fix data in Bronze.
+* Config-driven feeds. One YAML per feed (source, path or endpoint, format, schedule, keys), like your _sources.yml. Adding a feed becomes a config change.
+* Decide the late-data and dedup contract up front: natural keys plus ingestion timestamp, with idempotent loads, so re-running is always safe.
+* Schema evolution means new columns flow through and breaking changes alert.
+Deliverable: 2–3 priority sources flowing end to end. Pick the ones that answer the first business question, probably SIS plus HR/ERP.
+Phase 3: dbt on Databricks (weeks 8–16)
+Use dbt-databricks with Unity Catalog. A suggested project layout:
+dbt/
+  packages/lacoe_core/     # shared macros, tests, conventions
+  models/
+    staging/   (Bronze ? typed, renamed, 1:1 with source)
+    intermediate/
+    marts/     (Gold: dims + facts)
+  seeds/       # code lists, calendars, school/site crosswalks
+* Staging: one model per source table. Cast, rename, and dedup the latest record per key, with no business logic.
+* Conformed dimensions: dim_student, dim_staff, dim_school, dim_calendar, dim_course, dim_funding_source. Build these first, because everything joins to them.
+* Facts at a declared grain: enrollment, attendance, assessment results, grades, PD participation, ERP spend/position/payroll.
+* Identity resolution is its own intermediate layer (student and staff crosswalks). It is the hardest part, so give it dedicated time and tests.
+* Materialization: incremental (merge) for big facts, tables for dims. Use liquid clustering for large tables.
+* Tests and contracts:
+o unique, not_null, and relationship tests on every key
+o model contracts on Gold
+o source freshness
+o row-count reconciliation against the source system, to catch silent loss
+* PII: tag columns, hash or mask in Silver, and expose only what Gold needs.
+* Docs: dbt docs plus a data dictionary. Stakeholders will need it.
+Settle model design before client-style fan-out. Pick Kimball-style stars with conformed dimensions rather than one wide table. Power BI works best against a star schema.
+Phase 4: Orchestration (alongside Phases 2–3)
+* Databricks Workflows (Lakeflow Jobs) is the default: ingestion task ? dbt task ? tests ? publish.
+* Use ADF or Airflow only if the district already has them or you need cross-platform orchestration.
+* Schedule by source cadence. Most K-12 data is daily, with some near-real-time for attendance.
+* Build in alerting (email or Teams on failure, freshness breach, or test failure), retries, and a runbook per pipeline.
+* Build a replay procedure for backfills. SnowTime's REBUILD_RANGE lesson applies: one sanctioned, guarded path, never ad hoc reruns against prod.
+Phase 5: Power BI serving (weeks 14–20)
+* Connect Power BI to the Databricks SQL Warehouse through the Unity Catalog connector. Import mode for small models, DirectQuery or Direct Lake-style patterns for large ones.
+* Build a certified semantic model per domain (Student Success, Workforce/HR, Finance). Keep business logic and measures there and out of individual reports.
+* Enforce row-level security in the semantic model (and in Unity Catalog where possible) so principals only see their own school.
+* Start with 2–3 high-value dashboards from the Phase 0 questions, then iterate with users.
+Phase 6: Hardening and handoff
+* Data quality dashboard (freshness, test pass rate, row counts).
+* Cost controls: warehouse auto-stop, job-cluster sizing, and query tagging.
+* Documentation, onboarding guide, and a contribution guide, so the district team can add feeds without you. Public-sector roles often care about this.
+Suggested timeline
+WeeksMilestone1–4Discovery, governance, and conceptual model signed off3–6Platform, Unity Catalog, CI/CD, security baseline5–12First 2–3 sources ingested to Bronze8–16dbt Silver and Gold for the first domain (e.g., student plus staff)14–20First certified Power BI reports in users' hands20+Add domains incrementally (ERP, PD, assessments), repeating the loopKey risks to raise early
+1. Identity matching across SIS, HR, ERP, and PD is the biggest technical risk.
+2. FERPA and vendor data agreements can block sources for months, so start them in week 1.
+3. Scope creep: "blend everything" must become a sequence of domains, each with a business question.
+4. Source access: vendor-hosted SIS and ERP often offer only nightly exports or limited APIs. Confirm the access method early.
+5. Skills continuity: the district needs to run this after you ship it, so convention and docs matter as much as code.
+
