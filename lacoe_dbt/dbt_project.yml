@@ -1,0 +1,48 @@
+name: lacoe_dbt
+version: 1.0.0
+config-version: 2
+profile: lacoe
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Incremental facts re-read this many days before the high-water mark to absorb late data.
+  lookback_days: 2
+  # Set true in test/prod (CI passes --vars) to apply Unity Catalog PII tags after each model.
+  apply_pii_tags: false
+
+models:
+  lacoe_dbt:
+    +file_format: delta
+    +on_schema_change: append_new_columns
+    staging:
+      +schema: silver
+      +materialized: view
+      +tags: [staging]
+    intermediate:
+      +schema: silver
+      +materialized: table
+      +tags: [intermediate]
+    marts:
+      +schema: gold
+      +materialized: table
+      +tags: [gold]
+      +post-hook: "{{ apply_pii_tags() }}"
+
+seeds:
+  lacoe_dbt:
+    +schema: silver
+    ref_grade_level:
+      +column_types:
+        grade_level_code: string
+    ref_attendance_status:
+      +column_types:
+        attendance_status_code: string
+        counts_as_present: boolean

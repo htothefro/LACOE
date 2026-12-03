@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: fact_enrollment
+    description: "Grain: one row per enrollment span (enrollment_id). Supports point-in-time rosters."
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - row_count_reconciles:
+          compare_model: ref('stg_sis__enrollment')
+          tolerance_pct: 0.5
+          config: {severity: warn}
+    columns:
+      - name: enrollment_id
+        data_type: string
+        data_tests: [unique, not_null]
+      - name: student_key
+        data_type: string
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_student')
+              field: student_key
+      - name: school_key
+        data_type: string
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_key
+      - name: entry_date
+        data_type: date
+        data_tests: [not_null]
+      - name: exit_date
+        data_type: date
+      - name: grade_level_code
+        data_type: string
+        data_tests:
+          - relationships:
+              to: ref('ref_grade_level')
+              field: grade_level_code
+              config: {severity: warn}
+      - name: _ingested_at
+        data_type: timestamp
+
+  - name: fact_attendance_daily
+    description: "Grain: one row per student x school x calendar date."
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [student_key, school_key, attendance_date]
+      - row_count_reconciles:
+          compare_model: ref('stg_sis__attendance')
+          tolerance_pct: 0.5
+          config: {severity: warn}
+    columns:
+      - name: student_key
+        data_type: string
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_student')
+              field: student_key
+      - name: school_key
+        data_type: string
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_key
+      - name: attendance_date
+        data_type: date
+        data_tests: [not_null]
+      - name: attendance_status_code
+        data_type: string
+      - name: counts_as_present
+        data_type: boolean
+      - name: _ingested_at
+        data_type: timestamp

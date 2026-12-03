@@ -1,0 +1,71 @@
+# Databricks Asset Bundle: deploys the ingestion wheel and one job per source system.
+# Run `databricks bundle validate` before first use; bundle syntax and serverless
+# environment settings vary by CLI/workspace version. Treat this as a starting point.
+bundle:
+  name: lacoe_ingest
+
+artifacts:
+  lacoe_ingest_wheel:
+    type: whl
+    build: python -m build --wheel
+    path: .
+
+variables:
+  env:
+    description: Environment/catalog name (dev | test | prod)
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables: {env: dev}
+    workspace:
+      host: ${DBX_HOST}
+  test:
+    variables: {env: test}
+    workspace:
+      host: ${DBX_HOST}
+  prod:
+    mode: production
+    variables: {env: prod}
+    workspace:
+      host: ${DBX_HOST}
+    run_as:
+      service_principal_name: ${DBX_CLIENT_ID}
+
+resources:
+  jobs:
+    ingest_sis:
+      name: lacoe-ingest-sis-${var.env}
+      schedule:
+        quartz_cron_expression: "0 0 2 * * ?"
+        timezone_id: America/Los_Angeles
+      email_notifications:
+        on_failure: []            # add the data-engineering distribution list
+      tasks:
+        - task_key: sis_school
+          python_wheel_task:
+            package_name: lacoe_ingest
+            entry_point: run-feed
+            parameters: ["--env", "${var.env}", "--feed", "sis_school", "--feeds-dir", "${workspace.file_path}/feeds"]
+          libraries: [{whl: ./dist/*.whl}]
+        - task_key: sis_student
+          python_wheel_task:
+            package_name: lacoe_ingest
+            entry_point: run-feed
+            parameters: ["--env", "${var.env}", "--feed", "sis_student", "--feeds-dir", "${workspace.file_path}/feeds"]
+          libraries: [{whl: ./dist/*.whl}]
+        - task_key: sis_enrollment
+          python_wheel_task:
+            package_name: lacoe_ingest
+            entry_point: run-feed
+            parameters: ["--env", "${var.env}", "--feed", "sis_enrollment", "--feeds-dir", "${workspace.file_path}/feeds"]
+          libraries: [{whl: ./dist/*.whl}]
+        - task_key: sis_attendance
+          python_wheel_task:
+            package_name: lacoe_ingest
+            entry_point: run-feed
+            parameters: ["--env", "${var.env}", "--feed", "sis_attendance", "--feeds-dir", "${workspace.file_path}/feeds"]
+          libraries: [{whl: ./dist/*.whl}]
+        # Downstream: add a dbt task with depends_on for the feeds it needs, so a failed feed
+        # blocks only its own dependents.

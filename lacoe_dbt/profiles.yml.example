@@ -1,0 +1,37 @@
+# Copy to ~/.dbt/profiles.yml (never commit a real profiles.yml).
+# dev    : each developer, own identity or service principal, own schema.
+# test   : CI service principal only.
+# prod   : scheduled-job service principal only. Nobody runs prod by hand.
+lacoe:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      host: "{{ env_var('DBX_HOST') }}"
+      http_path: "{{ env_var('DBX_HTTP_PATH') }}"      # serverless SQL warehouse
+      catalog: dev
+      schema: "{{ env_var('DBT_USER_SCHEMA', 'dbt_dev') }}"
+      auth_type: oauth
+      client_id: "{{ env_var('DBX_CLIENT_ID') }}"
+      client_secret: "{{ env_var('DBX_CLIENT_SECRET') }}"
+      threads: 8
+    test:
+      type: databricks
+      host: "{{ env_var('DBX_HOST') }}"
+      http_path: "{{ env_var('DBX_HTTP_PATH') }}"
+      catalog: test
+      schema: silver
+      auth_type: oauth
+      client_id: "{{ env_var('DBX_CLIENT_ID') }}"
+      client_secret: "{{ env_var('DBX_CLIENT_SECRET') }}"
+      threads: 8
+    prod:
+      type: databricks
+      host: "{{ env_var('DBX_HOST') }}"
+      http_path: "{{ env_var('DBX_HTTP_PATH') }}"
+      catalog: prod
+      schema: silver
+      auth_type: oauth
+      client_id: "{{ env_var('DBX_CLIENT_ID') }}"
+      client_secret: "{{ env_var('DBX_CLIENT_SECRET') }}"
+      threads: 8

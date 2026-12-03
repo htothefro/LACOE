@@ -1,0 +1,25 @@
+# PLACEHOLDER feed: align source, query and column names after the Phase 0 source inventory.
+feed: sis_enrollment
+source_system: sis
+owner: student-data-team
+domain: student
+pii: true
+classification: ferpa
+
+extract:
+  type: jdbc
+  connection: sis_replica
+  query: >
+    SELECT EnrollmentId, StudentSSID, SchoolCDS, EntryDate, ExitDate, GradeLevel, ModifiedDate
+    FROM dbo.Enrollment
+    WHERE ModifiedDate > :watermark
+  watermark_column: ModifiedDate
+  schedule: "0 2 * * *"
+
+landing:
+  format: parquet
+  path: /Volumes/${env}/landing/sis/enrollment
+
+bronze:
+  table: ${env}.bronze_sis.enrollment
+  natural_key: [EnrollmentId]

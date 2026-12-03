@@ -1,0 +1,6 @@
+attendance_status_code,attendance_category,counts_as_present
+P,Present,true
+T,Tardy,true
+E,Absent - Excused,false
+U,Absent - Unexcused,false
+S,Suspended,false

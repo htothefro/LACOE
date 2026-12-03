@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+lacoe_dbt/target/
+lacoe_dbt/dbt_packages/
+lacoe_dbt/logs/
+lacoe_dbt/profiles.yml
+.env
+.DS_Store

@@ -1,0 +1,17 @@
+version: 2
+
+# PLACEHOLDER bronze tables. Align names/columns with the ingestion feed YAML after discovery.
+# Freshness thresholds should mirror the feed config's freshness_warn/fail_hours.
+sources:
+  - name: bronze_sis
+    database: "{{ target.catalog }}"
+    schema: bronze_sis
+    loaded_at_field: _ingested_at
+    freshness:
+      warn_after: {count: 26, period: hour}
+      error_after: {count: 50, period: hour}
+    tables:
+      - name: school
+      - name: student
+      - name: enrollment
+      - name: attendance

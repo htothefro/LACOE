@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: int_student_xwalk
+    description: >
+      Deterministic student identity crosswalk. Grain: one row per
+      (student_key, source_system, source_id, id_type). Only SSID-based matches;
+      probabilistic matches are handled separately and never auto-merged.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [student_key, source_system, source_id, id_type]
+    columns:
+      - name: student_key
+        data_tests: [not_null]
+      - name: student_ssid
+        data_tests: [not_null]

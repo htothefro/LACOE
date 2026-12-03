@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: stg_sis__school
+    description: "One row per school (latest record per CDS code). Typed and deduped from bronze_sis.school."
+    columns:
+      - name: school_cds
+        data_tests: [unique, not_null]
+
+  - name: stg_sis__student
+    description: "One row per student (latest record per SSID). Typed and deduped from bronze_sis.student."
+    columns:
+      - name: student_ssid
+        data_tests: [unique, not_null]
+      - name: first_name
+        meta: {pii: true, classification: ferpa}
+      - name: last_name
+        meta: {pii: true, classification: ferpa}
+      - name: birth_date
+        meta: {pii: true, classification: ferpa}
+
+  - name: stg_sis__enrollment
+    description: "One row per enrollment span (latest record per enrollment_id)."
+    columns:
+      - name: enrollment_id
+        data_tests: [unique, not_null]
+      - name: student_ssid
+        data_tests: [not_null]
+      - name: school_cds
+        data_tests: [not_null]
+
+  - name: stg_sis__attendance
+    description: "One row per student x school x date (latest record per key)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [student_ssid, school_cds, attendance_date]
+    columns:
+      - name: student_ssid
+        data_tests: [not_null]
+      - name: attendance_date
+        data_tests: [not_null]
+      - name: attendance_status_code
+        data_tests:
+          - relationships:
+              to: ref('ref_attendance_status')
+              field: attendance_status_code
+              config: {severity: warn}

@@ -1,0 +1,4 @@
+dbt-core>=1.9,<2.0
+dbt-databricks>=1.9,<2.0
+sqlfluff>=3.0
+sqlfluff-templater-dbt>=3.0

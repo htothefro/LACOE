@@ -1,0 +1,14 @@
+version: 2
+
+seeds:
+  - name: ref_grade_level
+    description: "Grade level code list. PLACEHOLDER values: replace with the CALPADS code set after discovery."
+    columns:
+      - name: grade_level_code
+        data_tests: [unique, not_null]
+
+  - name: ref_attendance_status
+    description: "Attendance status codes. PLACEHOLDER values: map to the SIS's actual codes."
+    columns:
+      - name: attendance_status_code
+        data_tests: [unique, not_null]

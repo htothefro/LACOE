@@ -1,0 +1,36 @@
+# Minimal PR validation. Extend with slim CI (state:modified+ --defer) once
+# a dev/test Databricks warehouse + service principal are available.
+trigger: none
+
+pr:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.11"
+
+  - script: pip install -r lacoe_dbt/requirements.txt
+    displayName: Install dependencies
+
+  - script: |
+      cd lacoe_dbt
+      cp profiles.yml.example profiles.yml
+      dbt deps
+      dbt parse
+    displayName: dbt deps + parse
+    env:
+      DBX_HOST: placeholder.azuredatabricks.net
+      DBX_HTTP_PATH: /sql/1.0/warehouses/placeholder
+      DBX_CLIENT_ID: placeholder
+      DBX_CLIENT_SECRET: placeholder
+
+  # Enable when secrets exist (store in a variable group, never in this file):
+  # - script: |
+  #     cd lacoe_dbt
+  #     dbt build --target test --select state:modified+ --defer --state ./prod-artifacts
+  #   displayName: dbt slim CI build

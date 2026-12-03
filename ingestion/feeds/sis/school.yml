@@ -1,0 +1,27 @@
+# PLACEHOLDER feed: align source, query and column names after the Phase 0 source inventory.
+# No :watermark in the query = full snapshot each run. Fine for small reference tables;
+# Bronze appends and dbt staging keeps the latest row per key.
+feed: sis_school
+source_system: sis
+owner: student-data-team
+domain: student
+pii: false
+classification: internal
+
+extract:
+  type: jdbc
+  connection: sis_replica        # secret scope with jdbc_url / user / password
+  query: "SELECT SchoolCDS, LeaCDS, SchoolName, SchoolType, GradeSpan, Status FROM dbo.School"
+  schedule: "0 2 * * *"
+
+landing:
+  format: parquet
+  path: /Volumes/${env}/landing/sis/school
+
+bronze:
+  table: ${env}.bronze_sis.school
+  natural_key: [SchoolCDS]
+
+quality:
+  freshness_warn_hours: 26
+  freshness_fail_hours: 50

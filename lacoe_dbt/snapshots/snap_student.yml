@@ -1,0 +1,14 @@
+snapshots:
+  - name: snap_student
+    relation: ref('stg_sis__student')
+    description: "SCD2 history of student attributes that change over time (grade, school, program flags)."
+    config:
+      schema: silver
+      unique_key: student_ssid
+      strategy: check
+      check_cols:
+        - grade_level_code
+        - school_cds
+        - el_status
+        - sped_flag
+        - frpm_status

@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: dim_school
+    description: "School dimension. Grain: one row per school (CDS code). SCD1 for now; add a snapshot if history is needed."
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: school_key
+        data_type: string
+        data_tests: [unique, not_null]
+      - name: school_cds
+        data_type: string
+        data_tests: [unique, not_null]
+      - name: lea_cds
+        data_type: string
+      - name: school_name
+        data_type: string
+      - name: school_type
+        data_type: string
+      - name: grade_span
+        data_type: string
+      - name: school_status
+        data_type: string
+
+  - name: dim_student
+    description: >
+      Student dimension, SCD2. Grain: one row per student per attribute version
+      (student_version_key). student_key is stable across versions.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: student_key
+        data_type: string
+        data_tests: [not_null]
+      - name: student_version_key
+        data_type: string
+        data_tests: [unique, not_null]
+      - name: student_ssid
+        data_type: string
+        data_tests: [not_null]
+      - name: local_student_id
+        data_type: string
+      - name: first_name
+        data_type: string
+        meta: {pii: true, classification: ferpa}
+      - name: last_name
+        data_type: string
+        meta: {pii: true, classification: ferpa}
+      - name: birth_date
+        data_type: date
+        meta: {pii: true, classification: ferpa}
+      - name: grade_level_code
+        data_type: string
+      - name: school_cds
+        data_type: string
+      - name: el_status
+        data_type: string
+      - name: sped_flag
+        data_type: boolean
+      - name: frpm_status
+        data_type: string
+      - name: valid_from
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: timestamp
+      - name: is_current
+        data_type: boolean
+        data_tests: [not_null]

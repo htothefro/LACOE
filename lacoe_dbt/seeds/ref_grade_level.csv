@@ -1,0 +1,18 @@
+grade_level_code,grade_level_name,sort_order
+IT,Infant/Toddler,0
+PS,Preschool,1
+TK,Transitional Kindergarten,2
+KN,Kindergarten,3
+01,Grade 1,4
+02,Grade 2,5
+03,Grade 3,6
+04,Grade 4,7
+05,Grade 5,8
+06,Grade 6,9
+07,Grade 7,10
+08,Grade 8,11
+09,Grade 9,12
+10,Grade 10,13
+11,Grade 11,14
+12,Grade 12,15
+AD,Adult,16
