@@ -2,6 +2,8 @@
 
 Scaffold for the LACOE data platform: ingestion → Bronze → dbt (Silver/Gold) → Power BI.
 
+Architecture is **hybrid** (confirmed by LACOE): Databricks handles ingestion, transformation and ML; Fabric/Power BI handles reporting over Gold. See [docs/PLAN.md](docs/PLAN.md) and [docs/PLAN_FABRIC_SERVING.md](docs/PLAN_FABRIC_SERVING.md).
+
 | Folder | Purpose | Status |
 |---|---|---|
 | `lacoe_dbt/` | dbt-databricks project: staging, identity resolution, Gold dimensions and facts | Scaffolded (SIS sample domain) |
@@ -12,8 +14,8 @@ Scaffold for the LACOE data platform: ingestion → Bronze → dbt (Silver/Gold)
 ```
 Sources -> (Data Factory / adapters) -> landing Volume -> Bronze (Delta, append-only)
         -> Silver: dbt staging (typed, deduped) + intermediate (identity)
-        -> Gold: dbt marts (dims + facts, contracts enforced)
-        -> Power BI semantic models
+        -> Gold: dbt marts (dims + facts, contracts enforced)      [Databricks]
+        -> Fabric (shortcut / mirrored catalog) -> semantic models -> Power BI
 ```
 
 ## Getting started (dbt)
@@ -46,5 +48,6 @@ dbt build --select +fact_attendance_daily
 - Student key = CALPADS SSID. Confirm identifier availability per source.
 - School key = CDS code.
 - dbt is not named in the LACOE job posting. Treat it as a proposal until confirmed.
+- How Gold reaches Fabric (shortcut, mirrored catalog or copy) is decided by a spike. See the plan.
 - Snapshot YAML syntax requires dbt Core 1.9+. Column tag/mask configs depend on the
   `dbt-databricks` version.
